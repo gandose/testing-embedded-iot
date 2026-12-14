@@ -1,43 +1,50 @@
-// State awal lampu
+// ==========================================
+// 1. KONFIGURASI MQTT (Sesuai Firmware ESP32)
+// ==========================================
+const MQTT_BROKER = 'ws://broker.hivemq.com:8884/mqtt'; // Port 8000 untuk WebSocket lokal (HTTP/File)
+const MQTT_TOPIC = 'lampu-esp32-unik-anda/led/cmd';
+const CLIENT_ID = 'WebDashboard_' + Math.random().toString(16).substring(2, 8);
+
+// State awal
 let isLampOn = false;
+let isConnected = false;
 
 // Ambil elemen DOM
 const toggleBtn = document.getElementById('toggleBtn');
 const bulbWrapper = document.getElementById('bulbWrapper');
 const statusText = document.getElementById('statusText');
+const connectionStatus = document.getElementById('connectionStatus');
 const logList = document.getElementById('logList');
 const clearLogBtn = document.getElementById('clearLogBtn');
 
-// Fungsi untuk menambah catatan ke kotak log
+// ==========================================
+// 2. FUNGSI LOG & TAMPILAN UI
+// ==========================================
 function addLog(message) {
     const now = new Date();
     const timeString = now.toLocaleTimeString('id-ID', { hour12: false });
     
     const li = document.createElement('li');
     li.textContent = `[${timeString}] ${message}`;
-    
-    // Masukkan log terbaru di paling atas
     logList.prepend(li);
 }
 
-// Fungsi simulasi/eksekusi perintah ke perangkat embedded
-function sendCommandToDevice(state) {
-    const command = state ? 'ON' : 'OFF';
-    
-    // --- TEMPAT INTEGRASI HARDWARE NANTI ---
-    // Contoh jika nanti menggunakan HTTP Request ke IP lokal ESP32:
-    /*
-    fetch(`http://192.168.1.100/led?state=${command}`)
-        .then(response => console.log('Sukses terkirim ke ESP32'))
-        .catch(error => console.error('Gagal terhubung ke perangkat:', error));
-    */
-    
-    console.log(`Mengirim payload ke perangkat: { "lamp": "${command}" }`);
-    addLog(`Perintah terkirim: Lampu ${command}`);
+function updateConnectionUI(connected) {
+    isConnected = connected;
+    if (connected) {
+        connectionStatus.textContent = 'MQTT Connected';
+        connectionStatus.className = 'badge connected';
+        toggleBtn.disabled = false;
+        updateLampUI();
+    } else {
+        connectionStatus.textContent = 'Disconnected';
+        connectionStatus.className = 'badge disconnected';
+        toggleBtn.disabled = true;
+        toggleBtn.textContent = 'Terputus dari Broker...';
+    }
 }
 
-// Fungsi memperbarui tampilan UI
-function updateUI() {
+function updateLampUI() {
     if (isLampOn) {
         bulbWrapper.classList.add('active');
         statusText.textContent = 'LAMPU MENYALA';
@@ -57,14 +64,82 @@ function updateUI() {
     }
 }
 
-// Event listener saat tombol utama diklik
-toggleBtn.addEventListener('click', () => {
-    isLampOn = !isLampOn; // Ubah status (true <-> false)
-    updateUI();
-    sendCommandToDevice(isLampOn);
+// ==========================================
+// 3. INISIALISASI KONEKSI MQTT
+// ==========================================
+addLog(`Menghubungkan ke ${MQTT_BROKER}...`);
+
+const client = mqtt.connect(MQTT_BROKER, {
+    clientId: CLIENT_ID,
+    clean: true,
+    connectTimeout: 4000,
+    reconnectPeriod: 3000, // Otomatis reconnect tiap 3 detik jika putus
 });
 
-// Event listener untuk menghapus log
+// Event: Berhasil terhubung ke broker
+client.on('connect', () => {
+    updateConnectionUI(true);
+    addLog(`Terhubung ke HiveMQ (ID: ${CLIENT_ID})`);
+    
+    // Opsional: Ikut subscribe ke topik yang sama agar dashboard sinkron 
+    // jika ada perangkat/aplikasi lain yang mengirim perintah ke ESP32
+    client.subscribe(MQTT_TOPIC, (err) => {
+        if (!err) {
+            addLog(`Subscribed ke topik: ${MQTT_TOPIC}`);
+        }
+    });
+});
+
+// Event: Menerima pesan masuk (Sinkronisasi state)
+client.on('message', (topic, message) => {
+    const payload = message.toString().trim().toUpperCase();
+    
+    if (topic === MQTT_TOPIC) {
+        if (payload === 'ON' || payload === '1') {
+            isLampOn = true;
+            updateLampUI();
+        } else if (payload === 'OFF' || payload === '0') {
+            isLampOn = false;
+            updateLampUI();
+        }
+    }
+});
+
+// Event: Koneksi terputus atau error
+client.on('close', () => {
+    if (isConnected) {
+        updateConnectionUI(false);
+        addLog('Koneksi MQTT terputus. Mencoba menghubungkan ulang...');
+    }
+});
+
+client.on('error', (err) => {
+    console.error('MQTT Error:', err);
+    addLog(`Error koneksi: ${err.message}`);
+});
+
+// ==========================================
+// 4. EVENT LISTENER TOMBOL
+// ==========================================
+toggleBtn.addEventListener('click', () => {
+    if (!isConnected) return;
+
+    // Tentukan perintah berikutnya
+    const nextState = !isLampOn;
+    const payload = nextState ? 'ON' : 'OFF';
+
+    // Publish pesan ke broker HiveMQ
+    client.publish(MQTT_TOPIC, payload, { qos: 0, retain: false }, (err) => {
+        if (!err) {
+            isLampOn = nextState;
+            updateLampUI();
+            addLog(`Publish [${MQTT_TOPIC}]: ${payload}`);
+        } else {
+            addLog(`Gagal mengirim perintah: ${err.message}`);
+        }
+    });
+});
+
 clearLogBtn.addEventListener('click', () => {
     logList.innerHTML = '<li>Log dibersihkan.</li>';
 });
