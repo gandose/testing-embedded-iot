@@ -3,18 +3,17 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Embedded Lamp Control</title>
+    <title>Embedded Lamp Control (MQTT)</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
     <div class="dashboard-card">
         <header>
             <h2>Kontrol Perangkat IoT</h2>
-            <span class="badge" id="connectionStatus">Local Simulation</span>
+            <span class="badge" id="connectionStatus">Menghubungkan...</span>
         </header>
 
         <div class="device-display">
-            <!-- Ikon Bohlam SVG -->
             <div class="bulb-wrapper" id="bulbWrapper">
                 <svg class="bulb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M9 18h6"></path>
@@ -23,11 +22,11 @@
                 </svg>
             </div>
             <h1 id="statusText">LAMPU MATI</h1>
-            <p class="subtitle">GPIO Pin: 2 (Built-in LED)</p>
+            <p class="subtitle">Topic: lampu-esp32-unik-anda/led/cmd</p>
         </div>
 
         <div class="controls">
-            <button id="toggleBtn" class="btn-off">Nyalakan Lampu</button>
+            <button id="toggleBtn" class="btn-off" disabled>Menunggu Koneksi...</button>
         </div>
 
         <div class="log-section">
@@ -36,11 +35,13 @@
                 <button id="clearLogBtn" class="btn-text">Hapus</button>
             </div>
             <ul id="logList">
-                <li>Sistem siap. Menunggu perintah...</li>
+                <li>Menginisialisasi MQTT Client...</li>
             </ul>
         </div>
     </div>
 
+    <!-- Library MQTT.js dari CDN -->
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
     <script src="script.js"></script>
 </body>
 </html>
