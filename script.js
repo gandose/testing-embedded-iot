@@ -1,7 +1,7 @@
 // ==========================================
 // 1. KONFIGURASI MQTT (Sesuai Firmware ESP32)
 // ==========================================
-const MQTT_BROKER = 'ws://broker.hivemq.com:8884/mqtt'; // Port 8000 untuk WebSocket lokal (HTTP/File)
+const MQTT_BROKER = 'wss://broker.hivemq.com:8884/mqtt'; // Port 8000 untuk WebSocket lokal (HTTP/File)
 const MQTT_TOPIC = 'lampu-esp32-unik-anda/led/cmd';
 const CLIENT_ID = 'WebDashboard_' + Math.random().toString(16).substring(2, 8);
 
